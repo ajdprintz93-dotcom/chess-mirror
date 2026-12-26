@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chess Mirror — play against yourself</title>
+<style>
+:root{--bg:#262421;--panel:#3d3a37;--accent:#81b64c;--text:#e8e6e3;--dim:#9b9891;--light:#ebecd0;--dark:#739552;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;min-height:100vh;}
+header{padding:14px 18px;font-size:20px;font-weight:700;}
+header span{color:var(--accent);}
+main{max-width:560px;margin:0 auto;padding:0 16px 40px;}
+.screen{display:none;}
+input,select,button{font-size:16px;font-family:inherit;}
+input,select{background:#1c1b19;border:1px solid #55524e;color:var(--text);border-radius:8px;padding:10px 12px;width:100%;}
+button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:12px 18px;font-weight:700;cursor:pointer;margin-top:10px;width:100%;}
+button:disabled{opacity:.4;cursor:default;}
+button.ghost{background:var(--panel);color:var(--text);}
+.row{display:flex;gap:10px;}
+.row>*{flex:1;}
+#found{background:var(--panel);border-radius:10px;padding:12px;margin-top:12px;font-size:14px;line-height:1.5;}
+.msg{color:var(--dim);font-size:13px;margin-top:8px;min-height:18px;}
+#barwrap{background:#1c1b19;border-radius:8px;height:14px;overflow:hidden;margin-top:12px;}
+#bar{background:var(--accent);height:100%;width:0%;transition:width .3s;}
+#load-lbl{font-size:13px;color:var(--dim);margin-top:8px;}
+.arch{font-size:26px;font-weight:800;color:var(--accent);text-align:center;margin:18px 0 10px;}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.card{background:var(--panel);border-radius:10px;padding:10px 12px;}
+.ct{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.4px;}
+.cv{font-size:16px;font-weight:700;margin-top:2px;}
+.op{background:var(--panel);border-radius:10px;padding:12px;margin-top:10px;font-size:14px;line-height:1.6;}
+.op .n{color:var(--dim);}
+#board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;max-width:480px;aspect-ratio:1;margin:12px auto;border-radius:6px;overflow:hidden;user-select:none;}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;font-size:clamp(24px,7vw,40px);cursor:pointer;}
+.sq.light{background:var(--light);}
+.sq.dark{background:var(--dark);}
+.sq .wp{color:#fff;text-shadow:0 0 2px #000,1px 1px 1px #444;}
+.sq .bp{color:#1a1a1a;text-shadow:0 0 2px rgba(255,255,255,.4);}
+.sq.hl::after{content:'';position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(20,30,10,.35);}
+.sq.sel::after{content:'';position:absolute;inset:0;background:rgba(255,225,80,.45);}
+.sq.last{box-shadow:inset 0 0 0 100px rgba(255,225,80,.28);}
+#status{text-align:center;font-size:15px;min-height:22px;color:var(--dim);}
+#movelist{background:var(--panel);border-radius:10px;padding:10px;font-size:14px;min-height:44px;line-height:1.5;word-spacing:2px;}
+.tiny{font-size:12px;color:var(--dim);margin-top:6px;}
+</style>
+</head>
+<body>
+<header>&#9822; Chess <span>Mirror</span></header>
+<main id="cm-root">
+  <section id="screen-setup" class="screen">
+    <p style="color:var(--dim);margin-bottom:14px;">Enter a chess.com username. It reads their public games, learns how they play, and becomes a clone you can play against.</p>
+    <input id="user" placeholder="chess.com username" autocapitalize="none">
+    <button id="btn-find">Find player</button>
+    <div id="found" style="display:none;"></div>
+    <div class="row" style="margin-top:12px;">
+      <select id="depth"><option value="6">fast analysis</option><option value="8" selected>balanced analysis</option><option value="10">deep analysis</option></select>
+    </div>
+    <button id="btn-build" disabled>Build the clone</button>
+    <div class="msg" id="setup-msg"></div>
+  </section>
+  <section id="screen-loading" class="screen">
+    <div id="barwrap"><div id="bar"></div></div>
+    <div id="load-lbl"></div>
+  </section>
+  <section id="screen-profile" class="screen">
+    <div id="profile-cards"></div>
+    <button id="btn-again" onclick="show('setup')" class="ghost">Back</button>
+    <p class="tiny" style="text-align:center;margin-top:10px;">play against it:</p>
+    <div class="row">
+      <button id="btn-white" class="ghost">I play white</button>
+      <button id="btn-black" class="ghost">I play black</button>
+    </div>
+  </section>
+  <section id="screen-play" class="screen">
+    <div id="status"></div>
+    <div id="board"></div>
+    <div id="movelist"></div>
+    <div class="row" style="margin-top:10px;">
+      <button id="btn-ng-w" class="ghost" onclick="newGame('w')">new game (white)</button>
+      <button id="btn-ng-b" class="ghost" onclick="newGame('b')">new game (black)</button>
+    </div>
+  </section>
+</main>
+<script src="chess.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
