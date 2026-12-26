@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>engine test</title>
+<body><button id="go">run engine test</button><pre id="out" style="white-space:pre-wrap"></pre>
+<script>
+function log(m){document.getElementById('out').textContent+=m+"\n";}
+function mk(url){
+  return new Promise(res=>{
+    const t0=performance.now();
+    const w=new Worker(url);
+    const lines=[];
+    let firstMsg=null,uciokAt=null,readyokAt=null;
+    w.onmessage=e=>{
+      const line=typeof e.data==='string'?e.data:String(e.data);
+      const t=Math.round(performance.now()-t0);
+      if(lines.length<12)lines.push(t+"ms: "+line.slice(0,60));
+      if(firstMsg===null)firstMsg=t;
+      if(line==='uciok')uciokAt=t;
+      if(line==='readyok')readyokAt=t;
+      if(line.startsWith('readyok')||line.startsWith('uciok')||lines.length<12){log(url.slice(-12)+" <- "+t+"ms "+line.slice(0,50));}
+    };
+    w.onerror=e=>log(url+" ERROR: "+(e.message||e.filename));
+    res({w,lines,firstMsg:()=>firstMsg,uciokAt:()=>uciokAt,readyokAt:()=>readyokAt});
+  });
+}
+document.getElementById('go').onclick=async()=>{
+  document.getElementById('out').textContent='';
+  log('wasm supported: '+(typeof WebAssembly==='object'));
+  for(const u of ['stockfish.wasm.js','stockfish.js']){
+    log('--- '+u+' ---');
+    const t=performance.now();
+    const e=await mk(u);
+    e.w.postMessage('uci');
+    await new Promise(r=>setTimeout(r,20000));
+    log(u+' uciokAt='+(e.uciokAt()??'NEVER')+' readyokAt='+(e.readyokAt()??'NEVER')+' totalWait='+Math.round(performance.now()-t));
+    if(e.uciokAt()!==null){
+      e.w.postMessage('isready');
+      await new Promise(r=>setTimeout(r,5000));
+      log(u+' after isready: readyokAt='+(e.readyokAt()??'NEVER'));
+    }
+    e.w.terminate();
+  }
+  log('TEST DONE');
+};
+</script>
