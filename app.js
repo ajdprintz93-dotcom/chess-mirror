@@ -7,7 +7,8 @@ function median(a){if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return 
 const PIECE_NAMES={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
 
 /* ---------- chess.com api ---------- */
-async function fetchJSON(url){const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status+' for '+url);return r.json();}
+async function fetchJSON(url){let r;try{r=await fetch(url);}catch(e){r=await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(url));}
+  if(!r.ok)throw new Error('HTTP '+r.status+' for '+url);return r.json();}
 async function loadGames(username,onProg){
   const u=username.trim().toLowerCase();
   const profile=await fetchJSON('https://api.chess.com/pub/player/'+u);
@@ -17,7 +18,7 @@ async function loadGames(username,onProg){
   const months=archives.slice(-8).reverse();
   for(const a of months){
     if(onProg)onProg('fetching games, month '+a.split('/player/')[1]);
-    let ms={games:[]};try{ms=await fetchJSON(a);}catch(e){}
+    let ms={games:[]};try{ms=await fetchJSON(a);}catch(e){await new Promise(res=>setTimeout(res,400));}
     games=games.concat(ms.games.filter(g=>g.rules==='chess'&&g.pgn));
     if(games.length>=400)break;
   }
@@ -333,7 +334,7 @@ function buildBoard(){
 }
 function squareEl(sq){return board.squares.find(d=>d.dataset.sq===sq);}
 function renderBoard(hl){
-  const pos=window.cmGame.board();
+  if(!window.cmGame)return;
   board.squares.forEach(d=>{
     const sq=d.dataset.sq;
     const f=sq.charCodeAt(0)-97;const r=parseInt(sq[1])-1;
