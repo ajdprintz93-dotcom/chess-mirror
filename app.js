@@ -176,10 +176,12 @@ function buildProfile(username,games,recs){
 function Engine(){
   const wasmOK=typeof WebAssembly==='object'&&WebAssembly.validate(Uint8Array.of(0x0,0x61,0x73,0x6d,0x01,0x00,0x00,0x00));
   const w=new Worker(wasmOK?'stockfish.wasm.js':'stockfish.js');
-  w.onerror=(e)=>{if(waiter){const t=waiter;waiter=null;matchRe=null;t('worker error: '+(e.message||'load failed'));}};
+  w.onerror=(e)=>{console.log('sf-error>',e.message||e.filename||'load failed');if(waiter){const t=waiter;waiter=null;matchRe=null;t('worker error: '+(e.message||'load failed'));}};
   let waiter=null,matchRe=null,infos=[],collecting=false;
   w.onmessage=(e)=>{
-    const line=String(e.data);
+    const raw=e.data;
+    const line=typeof raw==='string'?raw:(raw&&raw.line?raw.line:String(raw));
+    console.log('sf>',line);
     if(collecting&&/^info/.test(line))infos.push(line);
     if(waiter&&matchRe&&matchRe.test(line)){const t=waiter;waiter=null;matchRe=null;t(line);}
   };
