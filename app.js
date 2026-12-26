@@ -174,7 +174,9 @@ function buildProfile(username,games,recs){
 
 /* ---------- engine wrapper (browser) ---------- */
 function Engine(){
-  const w=new Worker('stockfish.js');
+  const wasmOK=typeof WebAssembly==='object'&&WebAssembly.validate(Uint8Array.of(0x0,0x61,0x73,0x6d,0x01,0x00,0x00,0x00));
+  const w=new Worker(wasmOK?'stockfish.wasm.js':'stockfish.js');
+  w.onerror=(e)=>{if(waiter){const t=waiter;waiter=null;matchRe=null;t('worker error: '+(e.message||'load failed'));}};
   let waiter=null,matchRe=null,infos=[],collecting=false;
   w.onmessage=(e)=>{
     const line=String(e.data);
