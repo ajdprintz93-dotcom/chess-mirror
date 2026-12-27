@@ -181,7 +181,6 @@ function Engine(){
   w.onmessage=(e)=>{
     const raw=e.data;
     const line=typeof raw==='string'?raw:(raw&&raw.line?raw.line:String(raw));
-    console.log('sf>',line);
     if(collecting&&/^info/.test(line))infos.push(line);
     if(waiter&&matchRe&&matchRe.test(line)){const t=waiter;waiter=null;matchRe=null;t(line);}
   };
@@ -217,7 +216,6 @@ function Engine(){
     async init(){
       cmd('uci');await wait(/uciok/);
       cmd('setoption name Threads value 1');
-      cmd('setoption name Hash value 32');
       cmd('isready');await wait(/readyok/);
     },
     async evalFen(fen,depth){
