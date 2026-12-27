@@ -243,7 +243,14 @@ async function analyzeAll(games,username,onProg,depth){
   if(!recs.length)throw new Error('no moves found for '+username);
   const fenSet=new Set();
   recs.forEach(r=>{fenSet.add(r.fenBefore);fenSet.add(r.fenAfter);});
-  const list=Array.from(fenSet);
+  let list=Array.from(fenSet);
+  const caps={6:1800,8:2800,12:3800};
+  const cap=caps[depth]||2800;
+  if(list.length>cap){
+    const step=list.length/cap;
+    const smp=[];for(let i=0;i<cap;i++)smp.push(list[Math.floor(i*step)]);
+    list=smp;
+  }
   let eng=new Engine();
   await eng.init();
   const map={};
@@ -264,7 +271,7 @@ async function analyzeAll(games,username,onProg,depth){
       map[list[k]]=null;
       stuck++;
       onProg(k/list.length,'skipping a stuck position ('+(k+1)+' of '+list.length+')');
-      if(stuck>8)throw new Error('the engine keeps stalling');
+      if(stuck>8)break;
     }
     if(k%10===0||k===list.length-1){
       const done=k/list.length;
