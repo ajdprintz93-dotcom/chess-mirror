@@ -251,35 +251,38 @@ async function analyzeAll(games,username,onProg,depth){
     const smp=[];for(let i=0;i<cap;i++)smp.push(list[Math.floor(i*step)]);
     list=smp;
   }
-  let eng=new Engine();
-  await eng.init();
+  const NW=Math.min(4,Math.max(1,Math.floor((navigator.hardwareConcurrency||4)/2))||2);
+  const engs=[];
+  await Promise.all(Array.from({length:NW},async()=>{
+    const e=new Engine();await e.init();engs.push(e);
+  }));
+  const chunks=engs.map(()=>[]);
+  list.forEach((fen,i)=>chunks[i%NW].push(fen));
   const map={};
-  const t0=Date.now();
-  let stuck=0;
-  const evalOne=async(fen)=>{
-    try{return await eng.evalFen(fen,depth);}catch(e){
-      try{eng.quit();}catch(_){}
-      eng=new Engine();
-      await eng.init();
-      return await eng.evalFen(fen,depth);
+  let doneN=0;
+  await Promise.all(engs.map(async(eng,ci)=>{
+    let stuck=0;
+    const evalOne=async(fen)=>{
+      try{return await eng.evalFen(fen,depth);}catch(e){
+        try{eng.quit();}catch(_){}
+        eng=new Engine();await eng.init();
+        return await eng.evalFen(fen,depth);
+      }
+    };
+    const fens=chunks[ci];
+    for(let k=0;k<fens.length;k++){
+      try{map[fens[k]]=await evalOne(fens[k]);}
+      catch(e){
+        map[fens[k]]=null;stuck++;
+        if(stuck>6)break;
+      }
+      doneN++;
+      if(doneN%20===0||doneN===list.length){
+        onProg(doneN/list.length,'analyzing position '+doneN+' of '+list.length);
+      }
     }
-  };
-  for(let k=0;k<list.length;k++){
-    try{
-      map[list[k]]=await evalOne(list[k]);
-    }catch(e){
-      map[list[k]]=null;
-      stuck++;
-      onProg(k/list.length,'skipping a stuck position ('+(k+1)+' of '+list.length+')');
-      if(stuck>8)break;
-    }
-    if(k%10===0||k===list.length-1){
-      const done=k/list.length;
-      const eta=list.length>10?Math.round((Date.now()-t0)/1000/(k+1)*(list.length-k)):null;
-      onProg(done,'analyzing position '+k+' of '+list.length+(eta!=null?' · about '+eta+'s left':''));
-    }
-  }
-  try{eng.quit();}catch(_){}
+  }));
+  engs.forEach(e=>{try{e.quit();}catch(_){}});
   window.cmEngine=null;
   recs.forEach(r=>{r.loss=clamp((map[r.fenBefore]!=null?map[r.fenBefore]:0)+(map[r.fenAfter]!=null?map[r.fenAfter]:0),0,1200);});
   const P=buildProfile(username,games,recs);
