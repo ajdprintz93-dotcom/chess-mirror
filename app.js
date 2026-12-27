@@ -215,7 +215,6 @@ function Engine(){
   return {
     async init(){
       cmd('uci');await wait(/uciok/);
-      cmd('setoption name Threads value 1');
       cmd('isready');await wait(/readyok/);
     },
     async evalFen(fen,depth){
