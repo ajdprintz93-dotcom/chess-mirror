@@ -280,6 +280,7 @@ async function analyzeAll(games,username,onProg,depth){
     }
   }
   try{eng.quit();}catch(_){}
+  window.cmEngine=null;
   recs.forEach(r=>{r.loss=clamp((map[r.fenBefore]!=null?map[r.fenBefore]:0)+(map[r.fenAfter]!=null?map[r.fenAfter]:0),0,1200);});
   const P=buildProfile(username,games,recs);
   P.recCount=recs.length;
@@ -539,6 +540,7 @@ async function startPlay(color){
 function newGame(color){
   window.cmPlayerColor=color;
   board.flipped=(color==='b');
+  show('play');
   buildBoard();
   window.cmGame=new Chess();
   window.cmLastMove=null;window.cmOver=false;window.cmThinking=false;
