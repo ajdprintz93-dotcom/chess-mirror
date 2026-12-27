@@ -220,7 +220,7 @@ function Engine(){
     async evalFen(fen,depth){
       infos=[];collecting=true;
       cmd('position fen '+fen);cmd('go depth '+depth);
-      await wait(/^bestmove/);collecting=false;
+      await wait(/^bestmove/,25000);collecting=false;
       return parseScore(infos);
     },
     async topMoves(fen,depth,multi){
@@ -244,19 +244,35 @@ async function analyzeAll(games,username,onProg,depth){
   const fenSet=new Set();
   recs.forEach(r=>{fenSet.add(r.fenBefore);fenSet.add(r.fenAfter);});
   const list=Array.from(fenSet);
-  const eng=new Engine();
+  let eng=new Engine();
   await eng.init();
   const map={};
   const t0=Date.now();
+  let stuck=0;
+  const evalOne=async(fen)=>{
+    try{return await eng.evalFen(fen,depth);}catch(e){
+      try{eng.quit();}catch(_){}
+      eng=new Engine();
+      await eng.init();
+      return await eng.evalFen(fen,depth);
+    }
+  };
   for(let k=0;k<list.length;k++){
-    map[list[k]]=await eng.evalFen(list[k],depth);
+    try{
+      map[list[k]]=await evalOne(list[k]);
+    }catch(e){
+      map[list[k]]=null;
+      stuck++;
+      onProg(k/list.length,'skipping a stuck position ('+(k+1)+' of '+list.length+')');
+      if(stuck>8)throw new Error('the engine keeps stalling');
+    }
     if(k%10===0||k===list.length-1){
       const done=k/list.length;
       const eta=list.length>10?Math.round((Date.now()-t0)/1000/(k+1)*(list.length-k)):null;
       onProg(done,'analyzing position '+k+' of '+list.length+(eta!=null?' · about '+eta+'s left':''));
     }
   }
-  eng.quit();
+  try{eng.quit();}catch(_){}
   recs.forEach(r=>{r.loss=clamp((map[r.fenBefore]!=null?map[r.fenBefore]:0)+(map[r.fenAfter]!=null?map[r.fenAfter]:0),0,1200);});
   const P=buildProfile(username,games,recs);
   P.recCount=recs.length;
