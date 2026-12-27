@@ -346,7 +346,10 @@ function buildBoard(){
   const el=document.getElementById('board');
   el.innerHTML='';
   board.squares=[];
-  for(let r=7;r>=0;r--)for(let f=0;f<8;f++){
+  for(let i=0;i<64;i++){
+    const row=Math.floor(i/8),col=i%8;
+    const r=board.flipped?row:7-row;
+    const f=board.flipped?7-col:col;
     const d=document.createElement('div');
     const dark=(r+f)%2===0;
     d.className='sq '+(dark?'dark':'light');
@@ -361,11 +364,10 @@ function renderBoard(hl){
   if(!window.cmGame)return;
   board.squares.forEach(d=>{
     const sq=d.dataset.sq;
-    const f=sq.charCodeAt(0)-97;const r=parseInt(sq[1])-1;
-    const view=board.flipped?pos[7-r][7-f]:pos[r][f];
+    const pc=window.cmGame.get(sq);
     d.innerHTML='';
-    d.classList.remove('sel','hl');
-    if(view){const s=document.createElement('span');s.textContent=GLYPH[view.type];s.className=view.color==='w'?'wp':'bp';d.appendChild(s);}
+    d.classList.remove('sel','hl','last');
+    if(pc){const s=document.createElement('span');s.textContent=GLYPH[pc.type];s.className=pc.color==='w'?'wp':'bp';d.appendChild(s);}
     if(hl&&hl.includes(sq))d.classList.add('hl');
   });
   const last=window.cmLastMove;
@@ -402,7 +404,9 @@ function phaseNow(){
   return 'middle';
 }
 async function cloneTurn(){
-  const g=window.cmGame,P=window.cmProfile,eng=window.cmEngine;
+  const g=window.cmGame,P=window.cmProfile;
+  let eng=window.cmEngine;
+  if(!eng){eng=window.cmEngine=new Engine();await eng.init();}
   if(g.game_over()){endGame();return;}
   window.cmThinking=true;setStatus('your clone is thinking...');
   const t0=Date.now();
@@ -521,9 +525,9 @@ function renderProfile(P){
 }
 async function startPlay(color){
   window.cmPlayerColor=color;
+  board.flipped=(color==='b');
   show('play');
   buildBoard();
-  board.flipped=(color==='b');
   window.cmGame=new Chess();
   window.cmLastMove=null;window.cmOver=false;window.cmThinking=false;
   document.getElementById('movelist').textContent='';
@@ -535,6 +539,7 @@ async function startPlay(color){
 function newGame(color){
   window.cmPlayerColor=color;
   board.flipped=(color==='b');
+  buildBoard();
   window.cmGame=new Chess();
   window.cmLastMove=null;window.cmOver=false;window.cmThinking=false;
   document.getElementById('movelist').textContent='';
