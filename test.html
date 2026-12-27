@@ -2,42 +2,27 @@
 <body><button id="go">run engine test</button><pre id="out" style="white-space:pre-wrap"></pre>
 <script>
 function log(m){document.getElementById('out').textContent+=m+"\n";}
-function mk(url){
-  return new Promise(res=>{
-    const t0=performance.now();
-    const w=new Worker(url);
-    const lines=[];
-    let firstMsg=null,uciokAt=null,readyokAt=null;
-    w.onmessage=e=>{
-      const line=typeof e.data==='string'?e.data:String(e.data);
-      const t=Math.round(performance.now()-t0);
-      if(lines.length<12)lines.push(t+"ms: "+line.slice(0,60));
-      if(firstMsg===null)firstMsg=t;
-      if(line==='uciok')uciokAt=t;
-      if(line==='readyok')readyokAt=t;
-      if(line.startsWith('readyok')||line.startsWith('uciok')||lines.length<12){log(url.slice(-12)+" <- "+t+"ms "+line.slice(0,50));}
-    };
-    w.onerror=e=>log(url+" ERROR: "+(e.message||e.filename));
-    res({w,lines,firstMsg:()=>firstMsg,uciokAt:()=>uciokAt,readyokAt:()=>readyokAt});
-  });
-}
 document.getElementById('go').onclick=async()=>{
   document.getElementById('out').textContent='';
-  log('wasm supported: '+(typeof WebAssembly==='object'));
-  for(const u of ['stockfish.wasm.js','stockfish.js']){
-    log('--- '+u+' ---');
-    const t=performance.now();
-    const e=await mk(u);
-    e.w.postMessage('uci');
-    await new Promise(r=>setTimeout(r,20000));
-    log(u+' uciokAt='+(e.uciokAt()??'NEVER')+' readyokAt='+(e.readyokAt()??'NEVER')+' totalWait='+Math.round(performance.now()-t));
-    if(e.uciokAt()!==null){
-      e.w.postMessage('isready');
-      await new Promise(r=>setTimeout(r,5000));
-      log(u+' after isready: readyokAt='+(e.readyokAt()??'NEVER'));
-    }
-    e.w.terminate();
-  }
+  const t0=performance.now();const el=()=>Math.round(performance.now()-t0);
+  const w=new Worker('stockfish.wasm.js');
+  let waiter=null,matchRe=null;
+  w.onmessage=e=>{const line=typeof e.data==='string'?e.data:String(e.data);
+    if(waiter&&matchRe&&matchRe.test(line)){const t=waiter;waiter=null;matchRe=null;t(line);}};
+  w.onerror=e=>log('ERROR: '+(e.message||'load failed'));
+  const cmd=s=>{log(el()+'ms > '+s.slice(0,60));w.postMessage(s);};
+  const wait=(re,ms)=>new Promise((res,rej)=>{
+    const to=setTimeout(()=>{waiter=null;matchRe=null;rej(new Error('engine timeout at '+el()+'ms'));},ms||60000);
+    waiter=line=>{clearTimeout(to);waiter=null;matchRe=null;res(line);};matchRe=re;});
+  try{
+    cmd('uci');await wait(/uciok/);log(el()+'ms < uciok');
+    cmd('setoption name Threads value 1');
+    cmd('setoption name Hash value 32');
+    cmd('isready');await wait(/readyok/,15000);log(el()+'ms < readyok');
+    cmd('position fen r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3');
+    cmd('go depth 6');await wait(/^bestmove/,60000);log(el()+'ms < bestmove (depth 6 middlegame done)');
+    log('ALL PASSED');
+  }catch(e){log('FAILED: '+e.message);}
   log('TEST DONE');
 };
 </script>
