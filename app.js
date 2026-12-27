@@ -494,8 +494,17 @@ async function buildClone(){
   const bar=document.getElementById('bar'),lbl=document.getElementById('load-lbl');
   lbl.textContent='feeding the games in...';
   try{
+    let P=null;
+    try{P=JSON.parse(localStorage.getItem('cm_'+data.profile.username)||'null');}catch(e){P=null;}
+    if(P&&P.username===data.profile.username){
+      lbl.textContent='welcome back, clone is ready';
+      window.cmProfile=P;
+      renderProfile(P);
+      show('profile');
+      return;
+    }
     const depth=parseInt(document.getElementById('depth').value);
-    const P=await analyzeAll(data.games,data.profile.username,(f,t)=>{bar.style.width=(f*100)+'%';lbl.textContent=t;},depth);
+    P=await analyzeAll(data.games,data.profile.username,(f,t)=>{bar.style.width=(f*100)+'%';lbl.textContent=t;},depth);
     window.cmProfile=P;
     try{localStorage.setItem('cm_'+P.username,JSON.stringify(P));}catch(e){}
     renderProfile(P);
