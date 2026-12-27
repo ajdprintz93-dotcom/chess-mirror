@@ -214,13 +214,13 @@ function Engine(){
   }
   return {
     async init(){
-      cmd('uci');await wait(/uciok/);
-      cmd('isready');await wait(/readyok/);
+      cmd('uci');await wait(/uciok/,20000);
+      cmd('isready');await wait(/readyok/,10000);
     },
     async evalFen(fen,depth){
       infos=[];collecting=true;
       cmd('position fen '+fen);cmd('go depth '+depth);
-      await wait(/^bestmove/,25000);collecting=false;
+      await wait(/^bestmove/,14000);collecting=false;
       return parseScore(infos);
     },
     async topMoves(fen,depth,multi){
@@ -251,7 +251,8 @@ async function analyzeAll(games,username,onProg,depth){
     const smp=[];for(let i=0;i<cap;i++)smp.push(list[Math.floor(i*step)]);
     list=smp;
   }
-  const NW=Math.min(4,Math.max(1,Math.floor((navigator.hardwareConcurrency||4)/2))||2);
+  const mob=/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const NW=mob?2:Math.min(4,Math.max(1,Math.floor((navigator.hardwareConcurrency||4)/2))||2);
   const engs=[];
   await Promise.all(Array.from({length:NW},async()=>{
     const e=new Engine();await e.init();engs.push(e);
