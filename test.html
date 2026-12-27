@@ -2,27 +2,33 @@
 <body><button id="go">run engine test</button><pre id="out" style="white-space:pre-wrap"></pre>
 <script>
 function log(m){document.getElementById('out').textContent+=m+"\n";}
+function scenario(name,cmds){
+  return new Promise(res=>{
+    const t0=performance.now();
+    const w=new Worker('stockfish.wasm.js');
+    let waiter=null,matchRe=null;
+    w.onmessage=e=>{const line=typeof e.data==='string'?e.data:String(e.data);
+      if(waiter&&matchRe&&matchRe.test(line)){const t=waiter;waiter=null;matchRe=null;t(line);}};
+    w.onerror=e=>log('ERROR: '+(e.message||'load failed'));
+    const wait=(re,ms)=>new Promise((r,j)=>{const to=setTimeout(()=>{waiter=null;matchRe=null;j(new Error('timeout'));},ms);
+      waiter=line=>{clearTimeout(to);waiter=null;matchRe=null;r(line);};matchRe=re;});
+    (async()=>{
+      try{
+        w.postMessage('uci');await wait(/uciok/,20000);log(name+': uciok at '+Math.round(performance.now()-t0)+'ms');
+        for(const c of cmds)w.postMessage(c);
+        w.postMessage('isready');
+        await wait(/readyok/,15000);
+        log(name+': readyok at '+Math.round(performance.now()-t0)+'ms');
+      }catch(e){log(name+': FAILED at '+Math.round(performance.now()-t0)+'ms ('+e.message+')');}
+      w.terminate();res();
+    })();
+  });
+}
 document.getElementById('go').onclick=async()=>{
   document.getElementById('out').textContent='';
-  const t0=performance.now();const el=()=>Math.round(performance.now()-t0);
-  const w=new Worker('stockfish.wasm.js');
-  let waiter=null,matchRe=null;
-  w.onmessage=e=>{const line=typeof e.data==='string'?e.data:String(e.data);
-    if(waiter&&matchRe&&matchRe.test(line)){const t=waiter;waiter=null;matchRe=null;t(line);}};
-  w.onerror=e=>log('ERROR: '+(e.message||'load failed'));
-  const cmd=s=>{log(el()+'ms > '+s.slice(0,60));w.postMessage(s);};
-  const wait=(re,ms)=>new Promise((res,rej)=>{
-    const to=setTimeout(()=>{waiter=null;matchRe=null;rej(new Error('engine timeout at '+el()+'ms'));},ms||60000);
-    waiter=line=>{clearTimeout(to);waiter=null;matchRe=null;res(line);};matchRe=re;});
-  try{
-    cmd('uci');await wait(/uciok/);log(el()+'ms < uciok');
-    cmd('setoption name Threads value 1');
-    cmd('setoption name Hash value 32');
-    cmd('isready');await wait(/readyok/,15000);log(el()+'ms < readyok');
-    cmd('position fen r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3');
-    cmd('go depth 6');await wait(/^bestmove/,60000);log(el()+'ms < bestmove (depth 6 middlegame done)');
-    log('ALL PASSED');
-  }catch(e){log('FAILED: '+e.message);}
+  await scenario('A uci-then-isready-immediately',[]);
+  await scenario('B threads1',['setoption name Threads value 1']);
+  await scenario('C hash16',['setoption name Hash value 16']);
   log('TEST DONE');
 };
 </script>
